@@ -1,6 +1,7 @@
 ﻿#ifndef CPP_PROJECTS_IREACTOR_H
 #define CPP_PROJECTS_IREACTOR_H
-
+#include "ReactorConditions.h"
+#include <array>
 /**
  * @interface IReactor
  * @brief Interface for reactor implementations
@@ -11,7 +12,7 @@ public:
 	virtual ~IReactor() = default;
 
 	// Update
-	virtual void Update(float deltaTime) = 0;
+	virtual void Update(float deltaTime, const ReactorConditions& conditions) = 0;
 
 	// Control
 	virtual void UpdateControlRodPosition(float position) = 0;
@@ -23,6 +24,13 @@ public:
 	virtual float GetHeatOutput() const = 0;
 	virtual bool IsMeltdown() const = 0;
 	virtual bool IsKaboom() const = 0;
+
+	// Kinetics state — exposed for the debug overlay so we can see the PJA
+	// curve directly, independent of the thermal layer that masks it in-game.
+	virtual float GetReactivity() const = 0;
+	virtual float GetNeutronPopulation() const = 0;
+	virtual std::array<float, 6> GetPrecursors() const = 0;
+	virtual float GetControlRodPosition() const = 0;
 };
 
 #endif //CPP_PROJECTS_IREACTOR_H

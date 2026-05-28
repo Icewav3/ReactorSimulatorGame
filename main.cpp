@@ -78,6 +78,11 @@ int main() {
 		}
 
 		DebugOverlay::DrawHUD();
+#ifdef REACTOR_DEBUG
+		if (reactorManager) {
+			DebugOverlay::DrawKinetics(reactorManager->GetReactor(), reactorManager->GetTunables());
+		}
+#endif
 		VirtualScreen::End();
 		VirtualScreen::Present();
 		EndDrawing();

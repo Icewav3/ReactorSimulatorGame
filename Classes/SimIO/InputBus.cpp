@@ -14,10 +14,10 @@ void InputBus::RequestScram() {
 }
 
 void InputBus::ApplyTo(ReactorManager& sim) {
-	// Scram wins over a same-frame rod request: fully insert rods.
+	// Scram wins over a same-frame rod request: fully insert rods (position=0).
 	// TODO: route through a dedicated ReactorManager::Scram() once the sim exposes one.
 	if (scram_) {
-		sim.SetControlRodPosition(1.0f);
+		sim.SetControlRodPosition(0.0f);
 	} else if (controlRod_) {
 		sim.SetControlRodPosition(*controlRod_);
 	}

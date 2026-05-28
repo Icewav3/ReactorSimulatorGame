@@ -2,7 +2,9 @@
 #include <memory>
 
 ReactorManager::ReactorManager()
-	: reactor_(std::make_unique<Reactor>(1000.0f, 60.0f, 5000.0f))
+	: tunables_{}
+	  , cond_{}
+	  , reactor_(std::make_unique<Reactor>(tunables_, 1000.0f, 60.0f, 5000.0f))
 	  , turbine_(std::make_unique<Turbine>(3000, 10000, 2.0f, 300))
 	  , coolant_(std::make_unique<Coolant>(100.0f, 0.1f))
 	  , totalRevenue_(0.0f)
@@ -50,9 +52,13 @@ void ReactorManager::SetCoolantValve(float position) {
 }
 
 void ReactorManager::Update(float deltaTime) {
+	// Populate cond_ from current subsystem state before handing it to the reactor.
+	// Phase 1: nothing to fill (no cross-subsystem feedback yet). Phase 4+ will set
+	// moderator temp from coolant, etc.
+
 	// The simulation loop follows the physical process of the power plant.
 	// 1. Reactor generates heat through fission.
-	reactor_->Update(deltaTime);
+	reactor_->Update(deltaTime, cond_);
 
 	// 2. Coolant calculates how much heat it can extract from the reactor.
 	coolant_->Update(deltaTime, reactor_->GetTemp());

@@ -113,7 +113,7 @@ ReactorConsole::ReactorConsole(Rectangle viewport) {
 
 		auto rodLever = std::make_unique<Lever>(
 			leverSlot.x, leverSlot.y, leverSlot.width, leverSlot.height,
-			1.0f, "CONTROL RODS");
+			0.0f, "CONTROL RODS");
 		rodLever->SetWriter([](InputBus& bus, float v) { bus.SetControlRod(v); });
 		controlPanel->Add(std::move(rodLever));
 
