@@ -6,6 +6,8 @@ OutputSnapshot OutputSnapshot::From(const ReactorManager& sim) {
 		.reactorTemp     = sim.GetReactorTemp(),
 		.reactorPressure = sim.GetReactorPressure(),
 		.coolantTemp     = sim.GetCoolantTemp(),
+		.coolantVoid     = sim.GetCoolantVoidFraction(),
+		.coolantInventory = sim.GetCoolantInventory(),
 		.turbineRPM      = sim.GetTurbineRPM(),
 		.turbinePowerMW  = sim.GetTurbinePowerOut(),
 		.revenue         = sim.GetRevenue(),

@@ -14,6 +14,7 @@ class InputBus {
 public:
 	void SetControlRod(float position);
 	void SetCoolantValve(float position);
+	void SetReliefValve(float position);
 	void RequestScram();
 
 	void ApplyTo(ReactorManager& sim);
@@ -22,6 +23,7 @@ public:
 private:
 	std::optional<float> controlRod_;
 	std::optional<float> coolantValve_;
+	std::optional<float> reliefValve_;
 	bool                 scram_ = false;
 };
 

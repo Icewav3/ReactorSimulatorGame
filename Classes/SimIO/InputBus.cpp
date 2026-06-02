@@ -9,6 +9,10 @@ void InputBus::SetCoolantValve(float position) {
 	coolantValve_ = position;
 }
 
+void InputBus::SetReliefValve(float position) {
+	reliefValve_ = position;
+}
+
 void InputBus::RequestScram() {
 	scram_ = true;
 }
@@ -26,11 +30,16 @@ void InputBus::ApplyTo(ReactorManager& sim) {
 		sim.SetCoolantValve(*coolantValve_);
 	}
 
+	if (reliefValve_) {
+		sim.SetReliefValve(*reliefValve_);
+	}
+
 	Clear();
 }
 
 void InputBus::Clear() {
 	controlRod_.reset();
 	coolantValve_.reset();
+	reliefValve_.reset();
 	scram_ = false;
 }

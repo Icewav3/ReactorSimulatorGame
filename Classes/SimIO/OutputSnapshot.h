@@ -12,6 +12,8 @@ struct OutputSnapshot {
 	float reactorTemp    = 0.0f;
 	float reactorPressure = 0.0f;
 	float coolantTemp    = 0.0f;
+	float coolantVoid    = 0.0f;  // void fraction alpha, 0=liquid .. 1=steam
+	float coolantInventory = 1.0f; // 0=empty .. 1=full
 	float turbineRPM     = 0.0f;
 	float turbinePowerMW = 0.0f;
 	float revenue        = 0.0f;

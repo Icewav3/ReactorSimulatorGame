@@ -19,7 +19,6 @@ public:
 	virtual void RemoveHeat(float heatAmount) = 0;
 
 	// State queries
-	virtual float GetPressure() const = 0;
 	virtual float GetTemp() const = 0;
 	virtual float GetHeatOutput() const = 0;
 	virtual bool IsMeltdown() const = 0;
@@ -31,6 +30,8 @@ public:
 	virtual float GetNeutronPopulation() const = 0;
 	virtual std::array<float, 6> GetPrecursors() const = 0;
 	virtual float GetControlRodPosition() const = 0;
+	virtual float GetFuelTemp() const = 0;
+	virtual float GetDopplerReactivity() const = 0;
 };
 
 #endif //CPP_PROJECTS_IREACTOR_H

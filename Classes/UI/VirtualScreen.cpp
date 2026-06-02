@@ -55,15 +55,13 @@ void VirtualScreen::Present() {
 }
 
 Vector2 VirtualScreen::GetMouse() {
-    // Win11 + FLAG_BORDERLESS_WINDOWED_MODE leaves a ~25px title-bar strip
-    // that the GL framebuffer draws into but GetMousePosition reports below.
-    // Without this offset, hitboxes sit ~25px under their visuals.
-    // Re-check this constant if window flags or platform change.
-    constexpr float kClientChromeY = 25.0f;
+    // The Win11 chrome offset is applied once at the raylib input layer via
+    // SetMouseOffset() in main.cpp, so GetMousePosition() is already corrected
+    // here. This only does letterbox-offset + virtual-scale remapping.
     const ScreenLayout l = GetLayout();
     const Vector2 m = GetMousePosition();
     return {
         (m.x - l.offsetX) / l.scale,
-        (m.y + kClientChromeY - l.offsetY) / l.scale,
+        (m.y - l.offsetY) / l.scale,
     };
 }

@@ -15,7 +15,7 @@
  */
 class Reactor : public IReactor {
 public:
-	Reactor(const SimTunables& tunables, float maxTemp, float maxPressure, float maxHeatOutput);
+	Reactor(const SimTunables& tunables, float maxTemp, float maxHeatOutput);
 
 	/// Updates the reactor's internal state over a time delta.
 	void Update(float deltaTime, const ReactorConditions& conditions) override;
@@ -27,7 +27,6 @@ public:
 	void RemoveHeat(float heatAmount) override;
 
 	// --- Accessors ---
-	float GetPressure() const override;
 	float GetTemp() const override;
 	float GetHeatOutput() const override;
 	bool IsMeltdown() const override;
@@ -36,6 +35,8 @@ public:
 	float GetNeutronPopulation() const override { return neutronPopulation_; }
 	std::array<float, 6> GetPrecursors() const override { return precursors_; }
 	float GetControlRodPosition() const override { return controlRodPosition_; }
+	float GetFuelTemp() const override { return fuelTemp_; }
+	float GetDopplerReactivity() const override { return dopplerReactivity_; }
 
 private:
 
@@ -44,19 +45,24 @@ private:
 	// Configuration
 	float maxHeatOutput_;
 	float maxTemp_;
-	float maxPressure_;
 
 	// State
 	/// Live precursor populations the PJA solve reads each frame.
 	/// See SimTunables::delayed for what these represent physically.
 	std::array<float, 6> precursors_;
-	float reactivity_;
+	float reactivity_;          ///< Total ρ this frame (rod + Doppler + future feedbacks).
+	float dopplerReactivity_;   ///< ρ_doppler component, cached for the debug overlay.
 	float neutronPopulation_;
+	/// Doppler reference temp T_ref — derived at construction as the cold-startup
+	/// fuel equilibrium so ρ_doppler reads 0 at startup regardless of tuning.
+	float fuelRefTemp_;
+	/// Fuel temperature driving Doppler feedback. Distinct from currentTemp_ (bulk):
+	/// heats from n, Newton-cools toward bulk. Initialized to fuelRefTemp_.
+	float fuelTemp_;
 	float controlRodPosition_;
 	float targetControlRodPosition_;
 	float heatOutput_;
-	float currentTemp_;
-	float currentPressure_;
+	float currentTemp_;     ///< T_core — the core lump temperature (pressure now lives in Coolant).
 	bool meltdown_;
 	bool kaboom_;
 };

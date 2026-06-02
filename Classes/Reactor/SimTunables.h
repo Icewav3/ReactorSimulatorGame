@@ -57,6 +57,12 @@ struct SimTunables {
 	/// when ρ is deeply negative and prevents a divide-by-zero deadlock at startup.
 	float sourceNeutrons = 1.0e-6f;
 
+	/// Initial neutron population the reactor is seeded with at construction (precursors
+	/// are seeded to match). Rods start fully inserted, so a low cold-start value means
+	/// the player must withdraw rods to bring the core up — a realistic startup. The PJA
+	/// re-solves n immediately, so this is a starting condition, not a clamp.
+	float initialNeutronPopulation = 1.0e-3f;
+
 	// --- Reactivity coefficients (placeholders — calibrate via gameplay) ---
 
 	/// Total reactivity swing across the rod's travel. Reactor maps symmetrically:
@@ -76,11 +82,39 @@ struct SimTunables {
 	/// (Future: swap the lag model for a constant-rate max-speed cap.)
 	float rodSpeed = 0.25f;
 
+	// --- Doppler feedback (Phase 2) ---
+	//
+	// As fuel heats, U-238 absorption resonances broaden and eat more neutrons →
+	// prompt-negative reactivity. This is the safety bedrock: any power spike heats
+	// the fuel and self-limits. We track a dedicated fuel temperature that heats from
+	// neutron population and bleeds toward the bulk temp via Newton cooling.
+
+	/// Doppler reactivity coefficient α_F (per K, negative). Calibrated so a 100 K
+	/// fuel-temp rise above reference gives ≈ −0.003 reactivity — enough to
+	/// compensate a moderate rod pull. ρ_doppler = α_F · (fuelTemp − T_ref).
+	float alphaFuelDoppler = -3.0e-5f;
+
+	/// Fuel heating rate: degrees per unit neutron population per second. Sets how
+	/// hard the fuel heats under power. Pairs with fuelToBulkCoolRate to set the
+	/// steady-state fuel-temp offset above bulk (offset = fuelHeatRate/coolRate · n).
+	float fuelHeatRate = 50.0f;
+
+	/// Newton-cooling rate (1/s) of fuel toward bulk temp. Sets the Doppler response
+	/// timescale (≈ 1/rate seconds). Doppler is a *prompt* feedback, so keep this
+	/// fast relative to the precursor timescales — 0.5 ≈ a 2 s fuel time constant.
+	float fuelToBulkCoolRate = 0.5f;
+
 	// --- Thermal coupling (Phase 2 will actually consume this) ---
 
 	/// Heat units released per unit neutron population per second. Placeholder until
 	/// the thermal model is wired in.
 	float heatPerNeutron = 1.0f;
+
+	/// Core specific heat C_p (energy per degree). The core is modeled as a single
+	/// conductive lump: T_core += (P_fission − P_to_coolant) / coreHeatCapacity · dt.
+	/// Higher = more thermal inertia (slower to heat, more forgiving). Starts at 1.0
+	/// so the lump behaves exactly like the old direct-heating model until tuned.
+	float coreHeatCapacity = 1.0f;
 
 	// --- Per-phenomenon time scaling ---
 

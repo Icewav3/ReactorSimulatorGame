@@ -9,11 +9,12 @@
  * IReactor::Update signature stays stable as new feedback terms come online.
  * Populated by ReactorManager each frame before calling reactor_->Update().
  *
- * Phase 1: intentionally empty — exists so the signature change lands once.
- * Phase 4 will add moderatorTemp; the pressure migration will add systemPressure;
- * later phases will add xenon, boron, burnup inputs.
+ * Phase 4 will add moderatorTemp; later phases will add xenon, boron, burnup inputs.
  */
 struct ReactorConditions {
+	// Intentionally empty: pressure moved entirely into the coolant loop, so the
+	// core no longer takes any cross-subsystem inputs. Kept as the stable Update
+	// parameter for the feedback terms still to come (moderator temp, xenon, boron).
 };
 
 #endif //CPP_PROJECTS_REACTORCONDITIONS_H

@@ -9,23 +9,26 @@ namespace {
 	// Simulation constants for the reactor physics model.
 	// (Rod drive speed now lives in SimTunables::rodSpeed — it's a player-feel knob.)
 	constexpr float AMBIENT_TEMP = 20.0f; // Ambient temperature of the environment.
-	constexpr float PRESSURE_CONSTANT = 0.1f; // Factor for temperature-to-pressure conversion.
-	constexpr float INITIAL_PRESSURE = 1.0f; // Base pressure at ambient temperature.
 }
 
-Reactor::Reactor(const SimTunables &tunables, float maxTemp, float maxPressure, float maxHeatOutput)
+Reactor::Reactor(const SimTunables &tunables, float maxTemp, float maxHeatOutput)
 	: tunables_(tunables)
 	  , maxHeatOutput_(maxHeatOutput)
 	  , maxTemp_(maxTemp)
-	  , maxPressure_(maxPressure)
 	  , precursors_()
 	  , reactivity_(0.0f)
-	  , neutronPopulation_(1.0f)
+	  , dopplerReactivity_(0.0f)
+	  , neutronPopulation_(tunables.initialNeutronPopulation)
+	  // T_ref = the cold-startup fuel equilibrium: bulk (ambient) plus the steady-state
+	  // offset (fuelHeatRate/coolRate · n). Anchoring T_ref here makes ρ_doppler == 0 at
+	  // startup for any thermal-coefficient choice, so Doppler only bites as power deviates.
+	  , fuelRefTemp_(AMBIENT_TEMP
+	      + (tunables_.fuelHeatRate / tunables_.fuelToBulkCoolRate) * neutronPopulation_)
+	  , fuelTemp_(fuelRefTemp_)
 	  , controlRodPosition_(0.0f)
 	  , targetControlRodPosition_(0.0f)
 	  , heatOutput_(0.0f)
 	  , currentTemp_(AMBIENT_TEMP)
-	  , currentPressure_(INITIAL_PRESSURE)
 	  , meltdown_(false)
 	  , kaboom_(false) {
 	// Seed each delayed-neutron precursor group at its steady-state population
@@ -49,9 +52,16 @@ void Reactor::Update(float deltaTime, const ReactorConditions&) {
 	// Rod position [0=fully inserted, 1=fully withdrawn] → ρ_rod ∈ [-rodWorth, +rodWorth].
 	// Convention matches player intuition: 0 = shutdown (rods buried in core), 1 = full
 	// withdrawal (no absorber). Symmetric mapping: pos=0.5 is critical, pos>0.5
-	// supercritical, pos<0.5 subcritical. Phase 1 has only the rod term; later phases
-	// add Doppler / moderator / xenon / etc.
-	reactivity_ = (2.0f * controlRodPosition_ - 1.0f) * tunables_.rodWorth;
+	// supercritical, pos<0.5 subcritical.
+	const float rodReactivity = (2.0f * controlRodPosition_ - 1.0f) * tunables_.rodWorth;
+
+	// Doppler feedback (prompt-negative). Uses last frame's fuel temp — this frame's
+	// fuelTemp_ is advanced below, once the new n is known. ρ_doppler < 0 as fuel heats
+	// above the reference, so a power spike heats the fuel and self-limits.
+	dopplerReactivity_ = tunables_.alphaFuelDoppler * (fuelTemp_ - fuelRefTemp_);
+
+	// Total reactivity feeding the PJA. Later phases add moderator / xenon / boron terms.
+	reactivity_ = rodReactivity + dopplerReactivity_;
 
 	// --- Prompt jump approximation: solve neutron population algebraically. ---
 	// n = Λ · (Σ λ_i · C_i + S) / (β − ρ)
@@ -86,34 +96,31 @@ void Reactor::Update(float deltaTime, const ReactorConditions&) {
 		precursors_[i] += deltaTime * dCi;
 	}
 
-	// Heat released this frame is proportional to neutron population.
-	// Phase 2 will replace the thermal model with proper specific-heat physics;
-	// for now this keeps the existing coolant / pressure pipeline alive.
+	// --- Advance fuel temperature (drives next frame's Doppler feedback). ---
+	// Heats with neutron population; Newton-cools toward the bulk temp. Fast time
+	// constant (~1/fuelToBulkCoolRate s) keeps Doppler "prompt" relative to precursors.
+	const float dFuelTemp = tunables_.fuelHeatRate * neutronPopulation_
+	                        - tunables_.fuelToBulkCoolRate * (fuelTemp_ - currentTemp_);
+	fuelTemp_ += deltaTime * dFuelTemp;
+
+	// Fission power this frame (a RATE), proportional to neutron population.
 	heatOutput_ = neutronPopulation_ * tunables_.heatPerNeutron;
-	currentTemp_ += heatOutput_ * deltaTime;
 
-	// A simple pressure calculation based on temperature.
-	currentPressure_ = INITIAL_PRESSURE + (currentTemp_ - AMBIENT_TEMP) * PRESSURE_CONSTANT;
+	// Core lump: fission power heats T_core through its specific heat. The coolant's
+	// heat removal is applied separately by the Manager via RemoveHeat (also through
+	// C_p), giving the net balance T_core += (P_fission − P_to_coolant) / C_p · dt.
+	currentTemp_ += (heatOutput_ / tunables_.coreHeatCapacity) * deltaTime;
 
-	// Check for failure conditions.
-	// TODO(kaboom-rework): these coarse trips conflate distinct failure modes
-	// (fuel melt vs. pressure-boundary breach vs. prompt-critical excursion).
-	// Per core_sim_plan.md [Q1], split into per-mode triggers once pressure
-	// migrates to Coolant and the new sim settles.
+	// Failure: core melt when the lump overheats. Pressure / kaboom now live in the
+	// coolant loop (the Manager checks coolant overpressure); the prompt-critical
+	// divergence above is the only kaboom the core itself still raises.
 	if (currentTemp_ > maxTemp_) {
 		meltdown_ = true;
-	}
-	if (currentPressure_ > maxPressure_) {
-		kaboom_ = true;
 	}
 }
 
 void Reactor::UpdateControlRodPosition(float position) {
 	targetControlRodPosition_ = position;
-}
-
-float Reactor::GetPressure() const {
-	return currentPressure_;
 }
 
 float Reactor::GetTemp() const {
@@ -125,8 +132,10 @@ float Reactor::GetHeatOutput() const {
 }
 
 void Reactor::RemoveHeat(float heatAmount) {
-	// Coolant removes heat from the reactor.
-	currentTemp_ -= heatAmount;
+	// Coolant pulls heat out of the core lump — applied through the same specific
+	// heat as fission heating so the two balance in consistent units. (Step 5 will
+	// settle whether heatAmount arrives as a rate×dt from the Manager.)
+	currentTemp_ -= heatAmount / tunables_.coreHeatCapacity;
 	// Temperature cannot fall below ambient.
 	if (currentTemp_ < AMBIENT_TEMP) {
 		currentTemp_ = AMBIENT_TEMP;
